@@ -551,6 +551,7 @@ const COMPANY_ALIAS_GROUPS: string[][] = [
   ['한국장학재단', '장학재단'],
   ['한국무역보험공사', '무역보험공사'],
   ['한국마사회', '마사회'],
+  ['sk네트웍스', 'sk넥트웍스'],
 ];
 
 const GENERIC_NON_MATCH_TERMS = new Set([

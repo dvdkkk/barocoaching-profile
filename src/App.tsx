@@ -45,6 +45,7 @@ type WorkspaceView = 'gallery' | 'mobile' | 'editor';
 const STORAGE_COACHES_KEY = 'barocoaching_profile_coaches_v1';
 const STORAGE_SETTINGS_KEY = 'barocoaching_profile_settings_v3';
 const STORAGE_ROSTER_MERGE_KEY = 'barocoaching_roster_merged_37_v1';
+const STORAGE_JIKYUHAN_SYNC_KEY = 'barocoaching_jikyuhan_full_iv_v1';
 
 function loadSavedCoaches(): CoachProfile[] {
   try {
@@ -52,25 +53,56 @@ function loadSavedCoaches(): CoachProfile[] {
     if (!raw) return INITIAL_COACHES;
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length > 0) {
+      let current: CoachProfile[] = parsed;
+      let changed = false;
+
       // One-time seamless merge of newly added coaches without duplicating 박세용/박현우/석은하
       const alreadyMerged = localStorage.getItem(STORAGE_ROSTER_MERGE_KEY) === 'true';
       if (!alreadyMerged) {
         const existingNames = new Set(
-          parsed.map((c: CoachProfile) => String(c.name || '').trim())
+          current.map((c: CoachProfile) => String(c.name || '').trim())
         );
         const missing = INITIAL_COACHES.filter(
           (c) => !existingNames.has(c.name.trim())
         );
-        const merged = [...parsed, ...missing];
+        current = [...current, ...missing];
+        changed = true;
+      }
+
+      // One-time sync for 지규한's expanded 67-item interviewer history
+      const jikyuhanSynced = localStorage.getItem(STORAGE_JIKYUHAN_SYNC_KEY) === 'true';
+      if (!jikyuhanSynced) {
+        const latestJkh = INITIAL_COACHES.find((c) => c.name.trim() === '지규한');
+        if (latestJkh) {
+          const hasJkh = current.some((c) => String(c.name || '').trim() === '지규한');
+          if (hasJkh) {
+            current = current.map((c) =>
+              String(c.name || '').trim() === '지규한'
+                ? {
+                    ...c,
+                    introLines: latestJkh.introLines,
+                    interviewerHistory: latestJkh.interviewerHistory,
+                    companies: latestJkh.companies,
+                  }
+                : c
+            );
+          } else {
+            current = [...current, latestJkh];
+          }
+          changed = true;
+        }
+      }
+
+      if (changed) {
         try {
-          localStorage.setItem(STORAGE_COACHES_KEY, JSON.stringify(merged));
+          localStorage.setItem(STORAGE_COACHES_KEY, JSON.stringify(current));
           localStorage.setItem(STORAGE_ROSTER_MERGE_KEY, 'true');
+          localStorage.setItem(STORAGE_JIKYUHAN_SYNC_KEY, 'true');
         } catch {
           // Ignore storage quota error
         }
-        return merged;
       }
-      return parsed;
+      return current;
     }
   } catch {
     // Ignore corrupt localStorage and fall back to defaults
